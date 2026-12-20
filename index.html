@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>백 일째 종이 울리면 · 이미지 미리보기</title>
+<style>
+:root{--bg:#f6f4f1;--panel:#fff;--line:#e2ddd6;--text:#2a2622;--sub:#7a726a;--accent:#b0413e;--chip:#efe9e2}
+body.dark{--bg:#17161a;--panel:#222127;--line:#34323a;--text:#ece8e4;--sub:#9b958e;--accent:#e07a6f;--chip:#2c2a31}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 8px 0 0}
+header .grow{flex:1}
+button,select,input{font:inherit;color:var(--text)}
+.btn{background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 18px}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.row label{color:var(--sub);font-size:12px;display:flex;flex-direction:column;gap:4px}
+.row input[type=text],.row select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:150px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 18px}
+.tab{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tab small{color:var(--sub);margin-left:4px}
+.tab.on small{color:inherit;opacity:.7}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.chips a{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--chip);color:var(--text);text-decoration:none}
+.chips a.missing{opacity:.45}
+section.group{margin:10px 18px 24px}
+section.group h2{font-size:15px;margin:16px 0 8px;display:flex;align-items:baseline;gap:8px}
+section.group h2 span{color:var(--sub);font-size:12px;font-weight:400}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr))}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative;cursor:pointer}
+.tile .img{aspect-ratio:832/1216;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .badge{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
+.tile .cap{padding:6px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.tile .cap b{font-weight:600}
+.tile .cap i{font-style:normal;color:var(--sub)}
+.tile.missing .img::after{content:"아직 없음"}
+.hidden{display:none!important}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:10;flex-direction:column;gap:10px;color:#fff}
+#lb.show{display:flex}
+#lb img{max-height:82vh;max-width:92vw;border-radius:8px}
+.note{color:var(--sub);font-size:12px;margin-top:8px;line-height:1.6}
+code{background:var(--chip);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>백 일째 종이 울리면 · 이미지 미리보기</h1>
+  <span id="summary" style="color:var(--sub)"></span>
+  <span class="grow"></span>
+  <button class="btn" id="darkBtn">🌙 다크</button>
+</header>
+
+<div class="panel">
+  <div class="row">
+    <label>보기 기준
+      <select id="groupBy"><option value="char">캐릭터별</option><option value="situ">상황별</option></select>
+    </label>
+    <label>상황 번호 · 예: 0..20,33,44
+      <input type="text" id="range" placeholder="비우면 전체">
+    </label>
+    <label>상황 이름 찾기
+      <input type="text" id="search" placeholder="예: 미소, 고백">
+    </label>
+    <label>1줄 개수 · <span id="colsVal">6</span>개
+      <input type="range" id="cols" min="2" max="12" value="6">
+    </label>
+    <label style="flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px">
+      <input type="checkbox" id="hideMissing"> 없는 이미지 숨기기
+    </label>
+    <button class="btn" id="copyLink">링크 복사</button>
+  </div>
+  <div class="note">
+    그림을 누르면 크랙·리루에 붙여 넣을 <code>![](주소)</code>가 복사돼요. 오른쪽 위 숫자가 번호예요.
+    주소 형식: <code id="fmt"></code>
+  </div>
+</div>
+
+<div class="tabs" id="tabs"></div>
+<div id="out"></div>
+<div id="toast"></div>
+<div id="lb"><img alt=""><div id="lbCap"></div></div>
+
+<script>
+const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
+const EXT = '.webp';
+const CHARS = [
+  {id:'S', name:'세라핀', icon:'👑', type:'heroine'},
+  {id:'L', name:'리리엘', icon:'🦇', type:'heroine'},
+  {id:'E', name:'엘레노어', icon:'🌸', type:'heroine'},
+  {id:'M', name:'마리안', icon:'🕊️', type:'heroine'},
+  {id:'K', name:'카야', icon:'🧣', type:'heroine'},
+  {id:'B', name:'장소', icon:'🏰', type:'place'}
+];
+const HEROINE = '0기본 1미소 2웃음 3활짝웃음 4수줍은미소 5부끄러움 6크게부끄러움 7당황 8놀람 9깜짝 10의아 11생각 12졸림 13하품 14지루함 15뾰로통 16삐짐 17질투 18짜증 19화남 20분노 21경멸 22냉정 23걱정 24불안 25겁먹음 26울먹 27눈물 28오열 29체념 30안도 31감동 32다정 33애정 34고백직전 35고백 36결의 37맹세 38도발 39자신만만 40장난 41윙크 42비밀 43의심 44데자뷔 45기억떠오름 46위기 47부상 48전투자세 49마법 50지침 51취함 52웃음참기 53눈피하기 54뒤돌아보기 55어깨너머미소 56고개숙임 57올려다보기 58손내밀기 59작별 60식사 61차 62독서 63책상에엎드림 64쓰다듬받음 65손잡힘 66안김 67기대어잠 68기도 69무기손질 70꽃받음 71선물받음 72망토덮어줌 73비맞음 74바람 75종소리에돌아봄 76달빛 77축제 78무도회 79새벽종탑';
+const PLACE = '1시계탑 2봉인의방 3식당 4광장 5만찬장 6성당 7종탑계단';
+const parse = s => s.split(' ').map(t => { const m = t.match(/^(\d+)(.+)$/); return {n:+m[1], name:m[2]}; });
+const SITU = {heroine: parse(HEROINE), place: parse(PLACE)};
+const BLOCKS = [
+  {from:0, to:59, title:'기본 감정·리액션'},
+  {from:60, to:79, title:'일상 행동'},
+  {from:100, to:199, title:'의상 2'},
+  {from:300, to:399, title:'이벤트 CG'}
+];
+
+const $ = id => document.getElementById(id);
+const state = {tab:'all', exist:{}};
+const params = new URLSearchParams(location.search);
+if (params.get('tab')) state.tab = params.get('tab');
+if (params.get('s')) $('range').value = params.get('s');
+if (params.get('q')) $('search').value = params.get('q');
+if (params.get('cols')) $('cols').value = params.get('cols');
+if (params.get('group') === 'situ') $('groupBy').value = 'situ';
+if (params.get('hide') === '1') $('hideMissing').checked = true;
+if (localStorage.getItem('baekil-dark') === '1') document.body.classList.add('dark');
+$('fmt').textContent = BASE + '폴더/번호' + EXT;
+
+function inRange(n) {
+  const v = $('range').value.trim();
+  if (!v) return true;
+  return v.split(',').some(p => {
+    const m = p.trim().match(/^(\d+)\s*\.\.\s*(\d+)$/);
+    if (m) return n >= +m[1] && n <= +m[2];
+    return p.trim() !== '' && +p.trim() === n;
+  });
+}
+const url = (c, n) => BASE + c + '/' + n + EXT;
+const md = (c, n) => '![](' + url(c, n) + ')';
+
+function items() {
+  const q = $('search').value.trim();
+  const list = [];
+  for (const c of CHARS) {
+    if (state.tab !== 'all' && state.tab !== c.id) continue;
+    for (const s of SITU[c.type]) {
+      if (!inRange(s.n)) continue;
+      if (q && !s.name.includes(q)) continue;
+      list.push({c, s});
+    }
+  }
+  return list;
+}
+
+function tile({c, s}) {
+  const key = c.id + '/' + s.n;
+  const ex = state.exist[key];
+  const d = document.createElement('div');
+  d.className = 'tile' + (ex === false ? ' missing' : '');
+  d.dataset.key = key;
+  d.innerHTML = '<div class="img"></div><div class="badge">' + key + '</div><div class="cap"><b>' + s.name + '</b><i>' + c.name + '</i></div>';
+  if (ex !== false) {
+    const img = new Image();
+    img.loading = 'lazy';
+    img.alt = c.name + ' ' + s.name;
+    img.onload = () => { state.exist[key] = true; refreshSummary(); };
+    img.onerror = () => { state.exist[key] = false; img.remove(); d.classList.add('missing'); applyHide(); refreshSummary(); };
+    img.src = url(c.id, s.n);
+    d.querySelector('.img').appendChild(img);
+  }
+  d.onclick = () => {
+    navigator.clipboard?.writeText(md(c.id, s.n));
+    toast(key + ' ' + s.name + ' 복사했어요');
+    if (state.exist[key]) openLb(c, s);
+  };
+  return d;
+}
+
+function groupTitle(n) { const b = BLOCKS.find(b => n >= b.from && n <= b.to); return b ? b.title : '기타'; }
+
+function render() {
+  document.documentElement.style.setProperty('--cols', $('cols').value);
+  $('colsVal').textContent = $('cols').value;
+  const out = $('out'); out.innerHTML = '';
+  const list = items();
+  const groups = new Map();
+  for (const it of list) {
+    const k = $('groupBy').value === 'char'
+      ? it.c.icon + ' ' + it.c.name + ' (' + it.c.id + ')' + (it.c.type === 'heroine' ? ' · ' + groupTitle(it.s.n) : '')
+      : it.s.n + ' ' + it.s.name + (it.c.type === 'place' ? ' (장소)' : '');
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(it);
+  }
+  for (const [k, arr] of groups) {
+    const sec = document.createElement('section'); sec.className = 'group';
+    sec.innerHTML = '<h2>' + k + ' <span>' + arr.length + '장</span></h2>';
+    const g = document.createElement('div'); g.className = 'grid';
+    arr.forEach(it => g.appendChild(tile(it)));
+    sec.appendChild(g); out.appendChild(sec);
+  }
+  if (!list.length) out.innerHTML = '<div class="panel">조건에 맞는 이미지가 없어요.</div>';
+  applyHide(); renderTabs(); refreshSummary();
+}
+
+function applyHide() {
+  const h = $('hideMissing').checked;
+  document.querySelectorAll('.tile').forEach(t => t.classList.toggle('hidden', h && t.classList.contains('missing')));
+}
+
+function renderTabs() {
+  const tabs = $('tabs'); tabs.innerHTML = '';
+  const mk = (id, label, count) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (state.tab === id ? ' on' : '');
+    b.innerHTML = label + (count != null ? '<small>' + count + '</small>' : '');
+    b.onclick = () => { state.tab = id; render(); };
+    tabs.appendChild(b);
+  };
+  mk('all', '전체 보기', null);
+  CHARS.forEach(c => mk(c.id, c.icon + ' ' + c.name, SITU[c.type].length));
+}
+
+function refreshSummary() {
+  const keys = Object.keys(state.exist);
+  const have = keys.filter(k => state.exist[k]).length;
+  const total = CHARS.reduce((a, c) => a + SITU[c.type].length, 0);
+  $('summary').textContent = '전체 ' + total + '칸 · 확인된 이미지 ' + have + '장';
+}
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1400); }
+function openLb(c, s) { $('lb').querySelector('img').src = url(c.id, s.n); $('lbCap').textContent = c.id + '/' + s.n + ' · ' + c.name + ' ' + s.name; $('lb').classList.add('show'); }
+$('lb').onclick = () => $('lb').classList.remove('show');
+
+['groupBy', 'range', 'search', 'cols', 'hideMissing'].forEach(id => $(id).addEventListener('input', render));
+$('darkBtn').onclick = () => { document.body.classList.toggle('dark'); localStorage.setItem('baekil-dark', document.body.classList.contains('dark') ? '1' : '0'); };
+$('copyLink').onclick = () => {
+  const p = new URLSearchParams();
+  if (state.tab !== 'all') p.set('tab', state.tab);
+  if ($('range').value.trim()) p.set('s', $('range').value.trim());
+  if ($('search').value.trim()) p.set('q', $('search').value.trim());
+  p.set('cols', $('cols').value);
+  if ($('groupBy').value === 'situ') p.set('group', 'situ');
+  if ($('hideMissing').checked) p.set('hide', '1');
+  navigator.clipboard?.writeText(location.origin + location.pathname + '?' + p.toString());
+  toast('지금 보기 설정 링크를 복사했어요');
+};
+render();
+</script>
+</body>
+</html>
